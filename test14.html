@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PEA Digital Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600&family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --pea-purple: #6c2d91;
+            --pea-purple-light: #8e44ad;
+            --pea-gold: #ffc107;
+            --bg-body: #f0f2f5;
+            --card-shadow: 0 10px 25px rgba(0,0,0,0.05);
+        }
+
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: var(--bg-body);
+            margin: 0;
+            color: #333;
+        }
+
+        /* Navbar / Menu Bar */
+        .navbar {
+            background: #fff;
+            padding: 15px 5%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            border-bottom: 4px solid var(--pea-purple);
+        }
+
+        .brand { display: flex; align-items: center; gap: 15px; }
+        .brand img { 
+            height: 50px; /* ปรับขนาดความสูงของ Logo */
+            width: auto;  /* ปรับความกว้างตามสัดส่วนอัตโนมัติ */
+        }
+        .brand h1 { font-size: 1.2rem; color: var(--pea-purple); margin: 0; font-weight: 600; }
+
+        .filter-box {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            background: #f8f4ff;
+            padding: 10px 20px;
+            border-radius: 50px;
+            border: 1px solid #ddd;
+        }
+
+        .filter-box label { font-weight: 600; color: var(--pea-purple); font-size: 0.9rem; }
+        
+        select {
+            border: none;
+            background: transparent;
+            font-family: 'Sarabun';
+            font-size: 0.9rem;
+            color: #555;
+            outline: none;
+            min-width: 220px;
+            cursor: pointer;
+        }
+
+        .container {
+            max-width: 1300px;
+            margin: 30px auto;
+            padding: 0 20px;
+        }
+
+        /* Card Style */
+        .card {
+            background: #fff;
+            border-radius: 20px;
+            padding: 25px;
+            margin-bottom: 30px;
+            box-shadow: var(--card-shadow);
+        }
+
+        .card-header {
+            border-left: 6px solid var(--pea-gold);
+            padding-left: 15px;
+            margin-bottom: 25px;
+        }
+
+        .card-header h2 {
+            margin: 0;
+            font-size: 1.1rem;
+            color: var(--pea-purple);
+        }
+
+        /* Chart Section */
+        .chart-container {
+            position: relative;
+            height: 450px;
+            width: 100%;
+        }
+
+        /* Table Section */
+        .table-wrapper {
+            overflow-x: auto;
+            border-radius: 15px;
+            border: 1px solid #eee;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+        }
+
+        th {
+            background: #fdfbff;
+            color: var(--pea-purple);
+            padding: 15px;
+            text-align: left;
+            border-bottom: 2px solid #eee;
+            white-space: nowrap;
+        }
+
+        td {
+            padding: 12px 15px;
+            border-bottom: 1px solid #f5f5f5;
+        }
+
+        tr:hover td {
+            background: #fdf9ff;
+            color: var(--pea-purple-light);
+        }
+
+        /* Loading */
+        #loader {
+            position: fixed;
+            inset: 0;
+            background: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            flex-direction: column;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 5px solid #f3f3f3;
+            border-top: 5px solid var(--pea-purple);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+<div id="loader">
+    <div class="spinner"></div>
+    <p style="margin-top: 15px; color: var(--pea-purple); font-weight: 600;">กำลังโหลดข้อมูล PEA Dashboard...</p>
+</div>
+
+<div class="navbar">
+    <div class="brand">
+        <img src="https://static.wixstatic.com/media/893c83_29618585ac004ac9bc11335011786684~mv2.png" alt="PEA Logo">
+        <h1>ระบบรายงานข้อมูลสถิติรายพื้นที่</h1>
+    </div>
+    <div class="filter-box">
+        <label for="areaFilter">เลือกการไฟฟ้าในพื้นที่ :</label>
+        <select id="areaFilter" onchange="applyFilter()">
+            <option value="ALL">-- แสดงทั้งหมด --</option>
+        </select>
+    </div>
+</div>
+
+<div class="container">
+    <div class="card">
+        <div class="card-header">
+            <h2>สัดส่วนข้อมูลตามสถานะ (เรียงลำดับตามขั้นตอนงาน)</h2>
+        </div>
+        <div class="chart-container">
+            <canvas id="statusBarChart"></canvas>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2>รายละเอียดรายการข้อมูล (คอลัมน์ A, B, C, H, I, J, M, O)</h2>
+        </div>
+        <div class="table-wrapper">
+            <table>
+                <thead><tr id="tableHead"></tr></thead>
+                <tbody id="tableBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    const SHEET_ID = '15SClvSIvKz9o06xrxUkeenAAXSvjn4SRo9Dyx8GCRY0';
+    const URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tq=SELECT%20*`;
+    
+    const TARGET_COLS = [0, 1, 2, 7, 8, 9, 12, 14];
+    const FILTER_COL_INDEX = 14; 
+
+    let rawData = [];
+    let headers = [];
+    let barChart = null;
+
+    async function init() {
+        try {
+            const res = await fetch(URL);
+            const text = await res.text();
+            const json = JSON.parse(text.substring(47).slice(0, -2));
+            
+            headers = json.table.cols;
+            rawData = json.table.rows;
+
+            populateDropdown();
+            renderHeaders();
+            applyFilter(); 
+
+            document.getElementById('loader').style.display = 'none';
+        } catch (error) {
+            console.error("Fetch Error:", error);
+            alert("ไม่สามารถดึงข้อมูลได้");
+        }
+    }
+
+    function populateDropdown() {
+        const select = document.getElementById('areaFilter');
+        const areas = [...new Set(rawData.map(r => r.c[FILTER_COL_INDEX] ? r.c[FILTER_COL_INDEX].v : ''))]
+                        .filter(v => v !== null && v !== '')
+                        .sort();
+
+        areas.forEach(area => {
+            let opt = document.createElement('option');
+            opt.value = area;
+            opt.innerText = area;
+            select.appendChild(opt);
+        });
+    }
+
+    function renderHeaders() {
+        const tr = document.getElementById('tableHead');
+        TARGET_COLS.forEach(idx => {
+            let th = document.createElement('th');
+            th.innerText = headers[idx] ? headers[idx].label : `Field ${idx}`;
+            tr.appendChild(th);
+        });
+    }
+
+    function applyFilter() {
+        const selectedValue = document.getElementById('areaFilter').value;
+        const filteredData = selectedValue === 'ALL' 
+            ? rawData 
+            : rawData.filter(r => (r.c[FILTER_COL_INDEX] ? r.c[FILTER_COL_INDEX].v : '') === selectedValue);
+
+        updateChart(filteredData);
+        updateTable(filteredData);
+    }
+
+    function updateChart(data) {
+        const sortedLabels = [
+            "ยกเลิก",
+            "รอตรวจสอบคำขอ",
+            "รอตรวจสอบคำขอ (เกิน SLA)",
+            "รอผู้ยื่นคำขอส่งเอกสารแก้ไข",
+            "รออนุมัติเชื่อมต่อ/รับพิจารณา",
+            "รอชำระเงิน",
+            "รอดำเนินการหลังอนุมัติเชื่อมต่อ / รับพิจารณา",
+            "รอแก้ไขเอกสารหลังอนุมัติเชื่อมต่อ / รับพิจารณา",
+            "รอตรวจสอบระบบผลิต",
+            "รออนุมัติเชื่อมต่อ (200 kW ขึ้นไป)",
+            "รอทดสอบเชื่อมต่อ",
+            "รออนุมัติแจ้งวันเริ่มเชื่อมต่อ",
+            "เชื่อมต่อเรียบร้อยแล้ว"
+        ];
+
+        const counts = {};
+        data.forEach(r => {
+            const status = r.c[1] ? r.c[1].v.trim() : 'ไม่ระบุ';
+            counts[status] = (counts[status] || 0) + 1;
+        });
+
+        const finalLabels = [];
+        const finalValues = [];
+
+        sortedLabels.forEach(label => {
+            if (counts[label] && counts[label] > 0) {
+                finalLabels.push(label);
+                finalValues.push(counts[label]);
+            }
+        });
+
+        const ctx = document.getElementById('statusBarChart').getContext('2d');
+        if (barChart) barChart.destroy();
+
+        const peaColors = [
+            '#e74c3c', '#f1c40f', '#f39c12', '#e67e22', '#3498db', 
+            '#9b59b6', '#1abc9c', '#16a085', '#2ecc71', '#27ae60',
+            '#2980b9', '#34495e', '#6c2d91'
+        ];
+
+        barChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: finalLabels,
+                datasets: [{
+                    label: 'จำนวนรายการ',
+                    data: finalValues,
+                    backgroundColor: peaColors.slice(0, finalLabels.length),
+                    borderRadius: 8,
+                    barThickness: 'flex',
+                    maxBarThickness: 45
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: { bodyFont: { family: 'Sarabun' } }
+                },
+                scales: {
+                    y: { beginAtZero: true, grid: { color: '#f0f0f0' } },
+                    x: {
+                        ticks: { 
+                            font: { family: 'Sarabun', size: 10 },
+                            maxRotation: 45,
+                            minRotation: 45 
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    function updateTable(data) {
+        const tbody = document.getElementById('tableBody');
+        tbody.innerHTML = '';
+        data.forEach(row => {
+            let tr = document.createElement('tr');
+            TARGET_COLS.forEach(idx => {
+                let td = document.createElement('td');
+                const cell = row.c[idx];
+                td.innerText = cell ? (cell.f ? cell.f : cell.v) : '-';
+                tr.appendChild(td);
+            });
+            tbody.appendChild(tr);
+        });
+    }
+
+    init();
+</script>
+</body>
+</html>
